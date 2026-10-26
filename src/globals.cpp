@@ -10,7 +10,7 @@ pros::MotorGroup left_mg({12, 13}, pros::MotorGearset::green);// Creates a motor
 pros::MotorGroup right_mg({-2, -3}, pros::MotorGearset::green);// Creates a motor group with forwards ports 0 0 0
 pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green);
 
-pros::adi::Pneumatics claws('A', false); 
+pros::adi::Pneumatics claw('A', false); 
 // drivetrain settings
 lemlib::Drivetrain drivetrain(&left_mg,                      // left motor group
                                &right_mg,                    // right motor group

@@ -20,7 +20,7 @@ Up for increase Auton Index
 Down for decrease Auton Index
 
 L1 for Lift down
-L20 for lift up
+L2 for lift up
 
 Split arcade with 75% throttle priority (i think)
 
