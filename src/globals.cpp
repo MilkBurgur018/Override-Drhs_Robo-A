@@ -2,37 +2,43 @@
 #include "lemlib/chassis/trackingWheel.hpp"
 #include "pros/abstract_motor.hpp"
 #include "pros/adi.hpp"
+#include "pros/motor_group.hpp"
+#include "pros/motors.hpp"
 
 int AutonIndex = 0;
-
+//TO:DO determine IMU reversal, VTW is reversed, HTw is also reversed.
 pros::Controller master(pros::E_CONTROLLER_MASTER);
-pros::MotorGroup left_mg({12, 13}, pros::MotorGearset::green);// Creates a motor group with forwards ports 0 0 0 
-pros::MotorGroup right_mg({-2, -3}, pros::MotorGearset::green);// Creates a motor group with forwards ports 0 0 0
-pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green);
+pros::MotorGroup left_mg({12, 13}, pros::MotorGearset::green);// left chassis mg
+pros::MotorGroup right_mg({-2, -3}, pros::MotorGearset::green);// right chassis mg
+pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green); //lift motor group, normal greens
+pros::Motor claw_angle(0, pros::MotorGearset::green); //claw angler half motor (green = motor)
+pros::Motor banshee(0, pros::MotorGearset::green); //banshee claw op motor (二分の一)
 
+<<<<<<< Updated upstream
 pros::adi::Pneumatics claws('A', false); 
+=======
+//pros::adi::Pneumatics claw('A', false); OLD
+>>>>>>> Stashed changes
 // drivetrain settings
 lemlib::Drivetrain drivetrain(&left_mg,                      // left motor group
                                &right_mg,                    // right motor group
-                               13.5,                           // track width (inches) — PLACEHOLDER
-                               lemlib::Omniwheel::OLD_325,     // wheel diameter — PLACEHOLDER, confirm wheel type
-                               360,                          // drivetrain rpm — PLACEHOLDER, confirm motor gearing
+                               13.375,                           // track width (inches)
+                               lemlib::Omniwheel::OLD_325,     // wheel diameter
+                               80,                          // drivetrain rpm — green with 24:60 reduction : 200->80
                                2                             // horizontal drift — PLACEHOLDER
 );
 pros::Imu imu(10); //imu port
 //rotation sensors
-pros::Rotation para_rot_l(19);  //parallel rotation sensor no.1 (left side)
-pros::Rotation para_rot_r(21);  //parallel rotation sensor no.2 (right side)
-pros::Rotation the_hozzy_one(20); //the horizontal rotation sensor (horizontal drift)
+pros::Rotation para_rot(-19);  //parallel rotation sensor
+pros::Rotation the_hozzy_one(-20); //the horizontal rotation sensor (horizontal drift)
 //Tracking Wheels init
-// left and right VTW are 2.5" behind the tracking center based on robot front & 3" deviated from the center to either side. The hozzy one is center.
-lemlib::TrackingWheel leftVTW(&para_rot_l, lemlib::Omniwheel::OLD_325, -2.5, 1.0/1.0);
-lemlib::TrackingWheel rightVTW(&para_rot_r, lemlib::Omniwheel::OLD_325, -2.5, 1.0/1.0);
-lemlib::TrackingWheel theHTW(&the_hozzy_one, lemlib::Omniwheel::OLD_325, 0, 1.0/1.0);
+//VTW is Center, HTW is 3.5" behind tracking center relative to the front of the robot (banshee is front)
+lemlib::TrackingWheel VTW(&para_rot, lemlib::Omniwheel::OLD_325, 0);
+lemlib::TrackingWheel HTW(&the_hozzy_one, lemlib::Omniwheel::OLD_325, -3.5);
 //config
-lemlib::OdomSensors sensors(&leftVTW, // vertical tracking wheel 1
-                            &rightVTW, // vertical tracking wheel 2
-                            &theHTW, // horizontal tracking wheel 1
+lemlib::OdomSensors sensors(&VTW, // vertical tracking wheel 1
+                            nullptr, // vertical tracking wheel 2
+                            &HTW, // horizontal tracking wheel 1
                             nullptr, // horizontal tracking wheel 2
                             &imu // inertial sensor
 );
