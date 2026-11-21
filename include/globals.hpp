@@ -2,28 +2,29 @@
 #include "main.h"
 #include "lemlib/api.hpp"
 #include "pros/motor_group.hpp"
+#include "pros/motors.hpp"
 
-extern int AutonIndex;
+extern int AutonIndex;                 // selected auton slot, -1 = none selected
+extern bool autonDebugRunning;         // true while the UI debug screen is running an auton (opcontrol pauses)
+extern bool banshee_pos_bool;          // defined in main.cpp, toggled by B
 
 extern pros::Controller master;
 
 extern pros::MotorGroup left_mg;
 extern pros::MotorGroup right_mg;
 extern pros::MotorGroup lift;
-
-extern pros::adi::Pneumatics claw;
+extern pros::Motor claw_angle;
+extern pros::Motor banshee;
 
 extern lemlib::Drivetrain drivetrain;
 
 extern pros::Imu imu;
 
-extern pros::Rotation para_rot_l;
-extern pros::Rotation para_rot_r;
+extern pros::Rotation para_rot;
 extern pros::Rotation the_hozzy_one;
 
-extern lemlib::TrackingWheel leftVTW;
-extern lemlib::TrackingWheel rightVTW;
-extern lemlib::TrackingWheel theHTW;
+extern lemlib::TrackingWheel VTW;
+extern lemlib::TrackingWheel HTW;
 
 extern lemlib::OdomSensors sensors;
 
