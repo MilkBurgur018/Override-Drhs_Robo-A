@@ -1,5 +1,3 @@
-<<<<<<< Updated upstream
-=======
 #include "main.h"
 #include "liblvgl/lvgl.h"
 
@@ -112,4 +110,3 @@ void UI_Init() {
     lv_label_set_text(next_label, "Next");
     lv_obj_center(next_label);
 }
->>>>>>> Stashed changes

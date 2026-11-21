@@ -11,14 +11,10 @@ pros::Controller master(pros::E_CONTROLLER_MASTER);
 pros::MotorGroup left_mg({12, 13}, pros::MotorGearset::green);// left chassis mg
 pros::MotorGroup right_mg({-2, -3}, pros::MotorGearset::green);// right chassis mg
 pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green); //lift motor group, normal greens
-pros::Motor claw_angle(0, pros::MotorGearset::green); //claw angler half motor (green = motor)
-pros::Motor banshee(0, pros::MotorGearset::green); //banshee claw op motor (二分の一)
+pros::Motor claw_angle(5, pros::MotorGearset::green); //claw angler half motor (green = motor)
+pros::Motor banshee(6, pros::MotorGearset::green); //banshee claw op motor (二分の一)
 
-<<<<<<< Updated upstream
-pros::adi::Pneumatics claws('A', false); 
-=======
 //pros::adi::Pneumatics claw('A', false); OLD
->>>>>>> Stashed changes
 // drivetrain settings
 lemlib::Drivetrain drivetrain(&left_mg,                      // left motor group
                                &right_mg,                    // right motor group
@@ -27,6 +23,8 @@ lemlib::Drivetrain drivetrain(&left_mg,                      // left motor group
                                80,                          // drivetrain rpm — green with 24:60 reduction : 200->80
                                2                             // horizontal drift — PLACEHOLDER
 );
+
+
 pros::Imu imu(10); //imu port
 //rotation sensors
 pros::Rotation para_rot(-19);  //parallel rotation sensor

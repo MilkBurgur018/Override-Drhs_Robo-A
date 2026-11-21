@@ -1,4 +1,4 @@
 Ideas:
 L2 up L1 Down for lift
 Banshee Angle 2 pos. down for intake, level for grab, on B 
-A should reverse toggle banshee wheel and X is speed.binary switching for toggle.
+x is foward a is reverse.
