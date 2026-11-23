@@ -35,6 +35,7 @@
 #include <cstring>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -388,7 +389,7 @@ static void update_driver() {
     }
 }
 
-// -------------------------------------------------------------- Sensors tab
+//Sensors tab
 static void build_sensors_tab(lv_obj_t* page) {
     lv_obj_t* grid = make_card_grid(page);
     sen_imu   = make_card(grid, "IMU HEADING");
@@ -416,7 +417,7 @@ static void update_sensors() {
     fmt_num(buf, sizeof buf, pose.theta, 1); set_card(sen_theta, buf);
 }
 
-// --------------------------------------------------------------- Motors tab
+//Motors tab
 static void build_motors_tab(lv_obj_t* page) {
     MotorInfo motors[MAX_MOTORS];
     int count = read_motors(motors, MAX_MOTORS);
@@ -751,8 +752,10 @@ void UI_Init() {
     lv_obj_set_style_text_color(bar, C(COL_MUTED), LV_PART_ITEMS);
     lv_obj_set_style_bg_color(bar, C(0x0B0F14), LV_PART_ITEMS);
     lv_obj_set_style_border_width(bar, 0, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(bar, C(COL_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(bar, C(COL_TEXT), LV_PART_ITEMS | LV_STATE_CHECKED);
+    // selector = part + state; cast so the compiler doesn't complain about mixing two enums
+    const lv_style_selector_t items_checked = (lv_style_selector_t)LV_PART_ITEMS | (lv_style_selector_t)LV_STATE_CHECKED;
+    lv_obj_set_style_bg_color(bar, C(COL_ACCENT), items_checked);
+    lv_obj_set_style_text_color(bar, C(COL_TEXT), items_checked);
 
     for (int i = 0; i < 5; i++) reset_tab_page(tab_page[i]);
 

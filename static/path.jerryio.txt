@@ -1,0 +1,42 @@
+#PATH-POINTS-START Path
+-69.948, 0.356, 96.127
+-67.949, 0.316, 96.127
+-65.951, 0.236, 95.511
+-63.955, 0.11, 94.801
+-61.963, -0.072, 93.988
+-59.98, -0.331, 93.988
+-58.008, -0.663, 93.068
+-56.052, -1.076, 92.044
+-54.117, -1.583, 90.927
+-52.214, -2.196, 89.737
+-50.355, -2.933, 87.304
+-48.559, -3.811, 86.177
+-46.838, -4.827, 85.205
+-45.221, -6.002, 84.01
+-43.724, -7.327, 82.263
+-42.376, -8.803, 79.117
+-41.174, -10.4, 75.84
+-40.115, -12.096, 72.415
+-39.176, -13.861, 68.819
+-38.316, -15.666, 65.024
+-37.47, -17.479, 60.992
+-36.553, -19.255, 56.676
+-35.425, -20.904, 52.009
+-33.958, -22.25, 46.895
+-32.145, -23.071, 54.382
+-30.168, -23.341, 71.256
+-28.168, -23.342, 70.28
+-26.297, -23.302, 66.813
+-28.296, -23.246, 62.897
+-30.296, -23.213, 58.719
+-32.296, -23.187, 54.222
+-34.296, -23.165, 49.315
+-36.296, -23.147, 43.863
+-38.296, -23.135, 37.63
+-40.296, -23.13, 30.133
+-42.296, -23.152, 20
+-42.549, -23.177, 0
+-42.549, -23.177, 0
+-62.448, -25.182, 0
+endData
+#PATH.JERRYIO-DATA {"appVersion":"0.11.0","format":"LemLib Tarball v0.5","gc":{"robotWidth":11.811023622047244,"robotHeight":11.811023622047244,"robotIsHolonomic":false,"showRobot":false,"uol":2.54,"pointDensity":2,"controlMagnetDistance":0.7750015500031,"fieldImage":{"displayName":"V5RC 2027 - Override","signature":"V5RC-Override-H2H-TopDownHighlighted-TileColor66_71","origin":{"__type":"built-in"}},"coordinateSystem":"VEX Gaming Positioning System"},"paths":[{"segments":[{"controls":[{"uid":"BTsUJ58csE","x":-69.94825365657395,"y":0.3563642645196989,"lock":false,"visible":true,"heading":0,"__type":"end-point"},{"uid":"eVuxXBkBP7","x":-31.454189234399017,"y":0.18826791333116205,"lock":false,"visible":true,"__type":"control"},{"uid":"tlTQHX7K5Z","x":-43.05283746640806,"y":-23.345221253063997,"lock":false,"visible":true,"__type":"control"},{"uid":"pxOPiw2O6C","x":-29.941322073702185,"y":-23.345221253063997,"lock":false,"visible":true,"heading":0,"__type":"end-point"}],"speedProfiles":[],"lookaheadKeyframes":[],"uid":"AXP7OGJ9wm"},{"controls":[{"uid":"pxOPiw2O6C","x":-29.941322073702185,"y":-23.345221253063997,"lock":false,"visible":true,"heading":0,"__type":"end-point"},{"uid":"r6NyctkUNi","x":-16.829806680996313,"y":-23.345221253063997,"lock":false,"visible":true,"__type":"control"},{"uid":"Ih0oM9IP4v","x":-42.71664476403099,"y":-23.009028550686924,"lock":false,"visible":true,"__type":"control"},{"uid":"rcuCpuIVtA","x":-42.54854841284245,"y":-23.177124901875462,"lock":false,"visible":true,"heading":0,"__type":"end-point"}],"speedProfiles":[],"lookaheadKeyframes":[],"uid":"ky5OosT9hT"}],"pc":{"speedLimit":{"minLimit":{"value":0,"label":"0"},"maxLimit":{"value":127,"label":"127"},"step":1,"from":20,"to":100},"bentRateApplicableRange":{"minLimit":{"value":0,"label":"0"},"maxLimit":{"value":1,"label":"1"},"step":0.001,"from":0,"to":0.1},"maxDecelerationRate":127},"name":"Path","uid":"Fg8js1LwoW","lock":false,"visible":true}]}

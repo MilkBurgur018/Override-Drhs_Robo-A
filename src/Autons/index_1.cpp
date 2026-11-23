@@ -7,6 +7,9 @@ void index_1() {
     chassis.setPose(0, 0, 0);
     chassis.tank(127, 127);
     pros::delay(40);
-    chassis.tank(0,0);
-
+    chassis.tank(-127,-127);
+    pros::delay(40);
+    chassis.tank(127, 127);
+    pros::delay(40);
+    chassis.tank(-127,-127);
 }

@@ -62,9 +62,13 @@ void opcontrol() {
 		}
 		//lift control
 		if(master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)){
-			lift.move_voltage(12000);
+			if(lift.get_position()<0){
+				lift.move_voltage(12000);
+			}
 		} else if(master.get_digital(pros::E_CONTROLLER_DIGITAL_L1)){
-			lift.move_voltage(-12000);
+			if(lift.get_position() > 0){
+				lift.move_voltage(-12000);
+			}
 		} else {
 			lift.move_velocity(0);
 		}
