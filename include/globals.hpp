@@ -32,3 +32,5 @@ extern lemlib::ControllerSettings lateral_controller;
 extern lemlib::ControllerSettings angular_controller;
 
 extern lemlib::Chassis chassis;
+
+void bump(int power, int ms);

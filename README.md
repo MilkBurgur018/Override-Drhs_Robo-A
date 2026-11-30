@@ -24,3 +24,13 @@ L2 for lift up
 
 Split arcade with 75% throttle priority (i think)
 
+```cpp
+chassis.follow(path, lookahead, timeout, forwards, async);
+//             str,  float,     int,     bool,     bool
+//what it do???????? it complex as shii
+```
+- path is jerryio path asset name (eg. get_pin_txt)
+- lookahead is like path huggin loosenes. higher the looser and the lower the tighter. 15-20 may be less accurate but will compensate bad start pos better. 6-10 can wobble is odom is noisy but is more accurate.
+- timeout is max time path is allowed to run
+- fowards (default is true) and its firguring weather robot is driving foawrds or backwards
+- async (defult is true) and it determines if the robot should do something while following path or nah. true is asynchronous.

@@ -1,27 +1,8 @@
-// ============================================================================
-//  UI.cpp - V5 brain touchscreen dashboard (LVGL 9.2)
-//
-//  Screen is 480x240. A tabview with the tab bar on the left (60px) leaves a
-//  420x240 content area for each tab.
-//
-//    Auton    pick one of 6 autons, "Next" opens the debug screen
-//    Driver   live driving state (mode, lift, claw, battery, controller)
-//    Sensors  IMU, tracking-wheel rotation sensors, odom pose
-//    Motors   temp + rpm of every motor
-//    Events   scrolling console (UI_Log() from anywhere in the code)
-//
-//  Plus a separate full-screen Auton Debug screen (run/stop/timer) so an auton
-//  can be tested without a field controller.
-//
-//  File layout (read top to bottom):
-//    1. config + palette       4. tab builders (one function per tab)
-//    2. state                  5. debug screen
-//    3. small helpers          6. periodic update + UI_Init()
-//
-//  LVGL rule of thumb: only touch LVGL objects from LVGL callbacks / timers.
-//  Everything that changes on screen is updated from ONE lv_timer (ui_tick),
-//  and other tasks talk to the UI through UI_Log() (a mutex-protected queue).
-// ============================================================================
+/*
+LVGL rule of thumb: only touch LVGL objects from LVGL callbacks / timers.
+Everything that changes on screen is updated from ONE lv_timer (ui_tick),
+and other tasks talk to the UI through UI_Log() (a mutex-protected queue).
+*/
 #include "main.h"
 #include "liblvgl/lvgl.h"
 #include "globals.hpp"
@@ -38,17 +19,14 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-// ============================================================================
-// 1. CONFIG + PALETTE
-// ============================================================================
+//sum config, contexpr to speed up compile-time evaluation
 static constexpr uint32_t AUTON_TIME_MS   = 15000;  // length of the auton period (progress bar + timer)
 static constexpr uint32_t TICK_MS         = 100;    // how often the screen refreshes
 static constexpr double   MOTOR_HOT_C     = 55.0;   // V5 motors start to throttle here
 static constexpr double   BATTERY_LOW_PCT = 25.0;
 static constexpr size_t   LOG_MAX_LINES   = 40;     // lines kept in the Events console
 static constexpr size_t   LOG_MAX_PENDING = 64;     // queue size between tasks and the UI
-
+//colors
 static constexpr uint32_t COL_BG     = 0x10151C;
 static constexpr uint32_t COL_CARD   = 0x1B2330;
 static constexpr uint32_t COL_TEXT   = 0xE8EDF3;
@@ -57,16 +35,16 @@ static constexpr uint32_t COL_ACCENT = 0x2F81F7;
 static constexpr uint32_t COL_GOOD   = 0x3FB950;
 static constexpr uint32_t COL_WARN   = 0xD29922;
 static constexpr uint32_t COL_BAD    = 0xF85149;
-
+// hex to lv_color_t conversion
 static lv_color_t C(uint32_t hex) { return lv_color_hex(hex); }
 
-// ============================================================================
-// 2. STATE
-// ============================================================================
+//enum for tabs, connects tab name to index of list.
 enum Tab { TAB_AUTON, TAB_DRIVER, TAB_SENSORS, TAB_MOTORS, TAB_EVENTS };
 
 // shared styles (must live forever, hence static)
 static lv_style_t st_card, st_btn, st_btn_sel, st_btn_off;
+
+//TABS
 
 // screens / tabs
 static lv_obj_t* main_screen;
@@ -104,10 +82,6 @@ static std::unique_ptr<pros::Task> dbg_task;
 static pros::Mutex log_mutex;
 static std::deque<std::string> log_pending;
 static std::deque<std::string> log_lines;
-
-// ============================================================================
-// 3. SMALL HELPERS
-// ============================================================================
 
 // LVGL's built-in printf has floats disabled in lv_conf.h (LV_SPRINTF_DISABLE_FLOAT),
 // so numbers are formatted with the normal snprintf and handed over as text.

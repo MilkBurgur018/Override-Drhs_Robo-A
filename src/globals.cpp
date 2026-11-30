@@ -83,3 +83,11 @@ lemlib::Chassis chassis(drivetrain, // drivetrain settings
                         &throttle_curve, 
                         &steer_curve
 );
+
+//Short auton funcs. 
+void bump(int power, int ms) {
+    chassis.arcade(power, 0, true);
+    pros::delay(ms);
+    chassis.arcade(0, 0, true);
+    pros::delay(ms);
+}
