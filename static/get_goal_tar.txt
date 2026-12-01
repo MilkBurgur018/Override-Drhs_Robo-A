@@ -1,0 +1,20 @@
+#PATH-POINTS-START get_goal
+-23.467, -10.034, 82.198
+-25.467, -10.038, 79.047
+-27.467, -10.061, 75.766
+-29.466, -10.113, 72.336
+-31.464, -10.204, 68.735
+-33.459, -10.342, 64.935
+-35.449, -10.541, 60.898
+-37.43, -10.815, 56.574
+-39.394, -11.191, 51.891
+-41.328, -11.7, 46.743
+-43.199, -12.402, 40.955
+-44.931, -13.394, 34.209
+-46.313, -14.822, 25.795
+-46.95, -16.694, 20
+-46.972, -17.059, 0
+-46.972, -17.059, 0
+-48.159, -37.023, 0
+endData
+#PATH.JERRYIO-DATA {"appVersion":"0.11.0","format":"LemLib Tarball v0.5","gc":{"robotWidth":12,"robotHeight":12,"robotIsHolonomic":false,"showRobot":true,"uol":2.54,"pointDensity":2,"controlMagnetDistance":1.968503937007874,"fieldImage":{"displayName":"V5RC 2027 - Override","signature":"V5RC-Override-H2H-TopDownHighlighted-TileColor66_71","origin":{"__type":"built-in"}},"coordinateSystem":"VEX Gaming Positioning System"},"paths":[{"segments":[{"controls":[{"uid":"DDZxF5iwUg","x":-23.466930363898665,"y":-10.034098477034263,"lock":false,"visible":true,"heading":0,"__type":"end-point"},{"uid":"b16vM2ZIbq","x":-30.896594018137826,"y":-10.034098477034263,"lock":false,"visible":true,"__type":"control"},{"uid":"T6VqWNUt7P","x":-46.9716844700371,"y":-10.034098477034263,"lock":false,"visible":true,"__type":"control"},{"uid":"tfHD9FThCv","x":-46.9716844700371,"y":-17.058507750133103,"lock":false,"visible":true,"heading":340,"__type":"end-point"}],"speedProfiles":[],"lookaheadKeyframes":[],"uid":"n8QSNRA5lk"}],"pc":{"speedLimit":{"minLimit":{"value":0,"label":"0"},"maxLimit":{"value":127,"label":"127"},"step":1,"from":20,"to":100},"bentRateApplicableRange":{"minLimit":{"value":0,"label":"0"},"maxLimit":{"value":1,"label":"1"},"step":0.001,"from":0,"to":0.1},"maxDecelerationRate":127},"name":"get_goal","uid":"t97i6EJSjX","lock":false,"visible":true}]}

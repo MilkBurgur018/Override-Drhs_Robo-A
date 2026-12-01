@@ -1,0 +1,30 @@
+#PATH-POINTS-START get pin
+-64, 0, 97.444
+-62, -0.016, 97.444
+-60.001, -0.065, 97.286
+-58.002, -0.147, 97.115
+-56.006, -0.265, 96.93
+-54.012, -0.423, 96.51
+-52.022, -0.623, 95.49
+-50.037, -0.868, 92.792
+-48.059, -1.161, 90.014
+-46.089, -1.503, 87.146
+-44.128, -1.899, 84.181
+-42.183, -2.363, 81.108
+-40.254, -2.89, 77.914
+-38.346, -3.489, 74.583
+-36.466, -4.172, 71.096
+-34.622, -4.945, 67.43
+-32.822, -5.816, 63.552
+-31.083, -6.802, 59.422
+-29.423, -7.917, 54.983
+-27.871, -9.178, 50.153
+-26.465, -10.598, 44.807
+-25.251, -12.185, 38.732
+-24.308, -13.946, 31.509
+-23.704, -15.848, 22.043
+-23.5, -17.75, 0
+-23.5, -17.75, 0
+-21.366, -37.636, 0
+endData
+#PATH.JERRYIO-DATA {"appVersion":"0.11.0","format":"LemLib Tarball v0.5","gc":{"robotWidth":12,"robotHeight":12,"robotIsHolonomic":false,"showRobot":true,"uol":2.54,"pointDensity":2,"controlMagnetDistance":1.968503937007874,"fieldImage":{"displayName":"V5RC 2027 - Override","signature":"V5RC-Override-H2H-TopDownHighlighted-TileColor66_71","origin":{"__type":"built-in"}},"coordinateSystem":"VEX Gaming Positioning System"},"paths":[{"segments":[{"controls":[{"uid":"FN8eRUUt6l","x":-64,"y":0,"lock":false,"visible":true,"heading":90,"__type":"end-point"},{"uid":"0bccnHrbqV","x":-36,"y":0,"lock":false,"visible":true,"__type":"control"},{"uid":"fVeOM10Cuh","x":-23.5,"y":-9,"lock":false,"visible":true,"__type":"control"},{"uid":"xowLo4fecS","x":-23.5,"y":-17.75,"lock":false,"visible":true,"heading":180,"__type":"end-point"}],"speedProfiles":[],"lookaheadKeyframes":[],"uid":"4nawvo9hrX"}],"pc":{"speedLimit":{"minLimit":{"value":0,"label":"0"},"maxLimit":{"value":127,"label":"127"},"step":1,"from":20,"to":100},"bentRateApplicableRange":{"minLimit":{"value":0,"label":"0"},"maxLimit":{"value":1,"label":"1"},"step":0.001,"from":0,"to":0.1},"maxDecelerationRate":127},"name":"get pin","uid":"qfEIWhAQ0U","lock":false,"visible":true}]}
