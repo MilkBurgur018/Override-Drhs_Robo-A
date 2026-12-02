@@ -35,7 +35,7 @@ pros::MotorGroup right_mg({-7, -13}, pros::MotorGearset::green);// right chassis
 pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green); //lift motor group, normal greens
 pros::Motor claw_angle(5, pros::MotorGearset::green); //claw angler half motor (green = motor)
 pros::Motor banshee(6, pros::MotorGearset::green); //banshee claw op motor (二分の一)
-pros::MotorGroup intake({18,-20}, pros::MotorGearset::green);
+pros::MotorGroup intake({18,-20}, pros::MotorGearset::green);//new
 ```
 
 Split arcade with 75% throttle priority (i think)
