@@ -14,19 +14,18 @@ For editing perms and acsess to repository, ask me @milkburgur_018 on Discord to
 
 # Current Controls
 
-A for banshee spin toggle (Ternary)
-X for Intake spin toggle (Ternary)
-B for Banshee angle toggle (binary)
+- A for banshee spin toggle (Ternary)
+- X for Intake spin toggle (Ternary)
+- B for Banshee angle toggle (binary)
+- L1 for Lift up
+- L2 for lift down
 
-L1 for Lift up
-L2 for lift down
-
-Left Dt: port 3&4
-Right Dt: port 7&13
-lift: port 1&11
-claw angle: port 5
-banshee spin: port 6
-intake motor group: 18&20
+- Left Dt: port 3&4
+- Right Dt: port 7&13
+- lift: port 1&11
+- claw angle: port 5
+- banshee spin: port 6
+- intake motor group: 18&20
 
 ```cpp
 pros::Controller master(pros::E_CONTROLLER_MASTER);
