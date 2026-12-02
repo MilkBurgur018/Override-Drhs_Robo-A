@@ -10,9 +10,7 @@ and other tasks talk to the UI through UI_Log() (a mutex-protected queue).
 #include "UI.hpp"
 
 #include <atomic>
-#include <cmath>
 #include <cstdarg>
-#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <memory>

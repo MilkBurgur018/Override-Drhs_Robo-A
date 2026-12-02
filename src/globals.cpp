@@ -5,15 +5,18 @@
 #include "pros/motor_group.hpp"
 #include "pros/motors.hpp"
 
-int AutonIndex = -1;          // -1 = nothing selected on the touchscreen yet
+int AutonIndex = -1;          // -1 = nothing selected on the touchscreen yet =
+int spin_state = 0;
+int intk_state = 0;
 bool autonDebugRunning = false;
 //TO:DO determine IMU reversal, VTW is reversed, HTw is also reversed.
 pros::Controller master(pros::E_CONTROLLER_MASTER);
-pros::MotorGroup left_mg({12, 13}, pros::MotorGearset::green);// left chassis mg
-pros::MotorGroup right_mg({-2, -3}, pros::MotorGearset::green);// right chassis mg
+pros::MotorGroup left_mg({3, 4}, pros::MotorGearset::green);// left chassis mg
+pros::MotorGroup right_mg({-7, -13}, pros::MotorGearset::green);// right chassis mg
 pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green); //lift motor group, normal greens
 pros::Motor claw_angle(5, pros::MotorGearset::green); //claw angler half motor (green = motor)
 pros::Motor banshee(6, pros::MotorGearset::green); //banshee claw op motor (二分の一)
+pros::MotorGroup intake({18,-20}, pros::MotorGearset::green);
 
 //pros::adi::Pneumatics claw('A', false); OLD
 // drivetrain settings
@@ -31,9 +34,9 @@ pros::Imu imu(10); //imu port
 pros::Rotation para_rot(-19);  //parallel rotation sensor
 pros::Rotation the_hozzy_one(-20); //the horizontal rotation sensor (horizontal drift)
 //Tracking Wheels init
-//VTW is Center, HTW is 3.5" behind tracking center relative to the front of the robot (banshee is front)
-lemlib::TrackingWheel VTW(&para_rot, lemlib::Omniwheel::OLD_325, 0);
-lemlib::TrackingWheel HTW(&the_hozzy_one, lemlib::Omniwheel::OLD_325, -3.5);
+//VTW is Center -1in to the back side of bot, HTW is 4.5" behind tracking center relative to the front of the robot (banshee is front)
+lemlib::TrackingWheel VTW(&para_rot, lemlib::Omniwheel::OLD_325, -1);
+lemlib::TrackingWheel HTW(&the_hozzy_one, lemlib::Omniwheel::OLD_325, -4.5);
 //config
 lemlib::OdomSensors sensors(&VTW, // vertical tracking wheel 1
                             nullptr, // vertical tracking wheel 2

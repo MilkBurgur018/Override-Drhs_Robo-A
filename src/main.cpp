@@ -53,35 +53,48 @@ void opcontrol() {
 		//banshee angle toggle
 		if(master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)){
 			if(banshee_pos_bool){
-			claw_angle.move_relative(0,200);//vel 200 pos ?
+			claw_angle.move_absolute(-600,100);//vel 200 pos ?
 			banshee_pos_bool = false;
 			} else {
-			claw_angle.move_relative(0,200);//vel 200 pos ?
+			claw_angle.move_absolute(0,100);//vel 200 pos ?
 			banshee_pos_bool = true;
 			}
 		}
 		//lift control
 		if(master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)){
-			if(lift.get_position()<0){
-				lift.move_voltage(12000);
-			}
+			lift.move_voltage(-12000);
 		} else if(master.get_digital(pros::E_CONTROLLER_DIGITAL_L1)){
-			if(lift.get_position() > 0){
-				lift.move_voltage(-12000);
-			}
+			lift.move_voltage(12000);
 		} else {
 			lift.move_velocity(0);
 		}
 		//claw spin
-		if(master.get_digital(pros::E_CONTROLLER_DIGITAL_X)){
-			banshee.move_voltage(12000);
-		} else if(master.get_digital(pros::E_CONTROLLER_DIGITAL_A)){
-			banshee.move_voltage(-12000);
-		} else {
-			banshee.move_velocity(0);
+		if(master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)){
+			if(spin_state=0){
+				spin_state=1;
+				banshee.move_voltage(12000);
+			} else if(spin_state=1){
+				spin_state=2;
+				banshee.move_voltage(-12000);
+			} else if(spin_state=2){
+				spin_state=0;
+				banshee.move_velocity(0);
+			}
 		}
-
-		
+		//intake
+		if(master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)){
+			if(intk_state=0){
+				intk_state=1;
+				intake.move_voltage(12000);
+			} else if(intk_state=1){
+				intk_state=2;
+				intake.move_voltage(-12000);
+			} else if(intk_state=2){
+				intk_state=0;
+				intake.move_velocity(0);
+			}
+		}
+	//-3480 pos for lift, motor 1, -300 for motor 5. deg	
 		pros::delay(20);                               // Run for 20 ms then update
 	}
 }

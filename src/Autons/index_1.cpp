@@ -10,10 +10,10 @@ void index_1() {
     //set position: orgin at feild center. 0° is north or +Y and 90° is east or +X. setPose(x, y, heading). Check Jerryio path in static to find start pos. robot is 12x12in bev.
     chassis.setPose(-64, 0, 90);
     //foward and back ~6in x2.
-    bump(127, 40);
-    bump(-127, 40);
-    bump(127, 40);
-    bump(-127, 40);
+    bump(127, 40); //前
+    bump(-127, 40); //後
+    bump(127, 40); //前
+    bump(-127, 40); //後
     chassis.setPose(-64, 0, 90); //chassis pose restatement. change -64 to average of distance from start when in contace with bumps and/or after bumps.
     //chassis.follow is like super complex. check readmd...
     chassis.follow(get_pin_txt, 15, 6000, true, true); //get pin, 15in lookahead, max 6s, foward, and asynchronous.

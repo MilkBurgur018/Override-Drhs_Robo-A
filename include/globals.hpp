@@ -5,6 +5,8 @@
 #include "pros/motors.hpp"
 
 extern int AutonIndex;                 // selected auton slot, -1 = none selected
+extern int spin_state;
+extern int intk_state;
 extern bool autonDebugRunning;         // true while the UI debug screen is running an auton (opcontrol pauses)
 extern bool banshee_pos_bool;          // defined in main.cpp, toggled by B
 
@@ -15,6 +17,7 @@ extern pros::MotorGroup right_mg;
 extern pros::MotorGroup lift;
 extern pros::Motor claw_angle;
 extern pros::Motor banshee;
+extern pros::MotorGroup intake;
 
 extern lemlib::Drivetrain drivetrain;
 

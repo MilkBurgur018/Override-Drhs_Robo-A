@@ -14,13 +14,29 @@ For editing perms and acsess to repository, ask me @milkburgur_018 on Discord to
 
 # Current Controls
 
-A for claw toggle
+A for banshee spin toggle (Ternary)
+X for Intake spin toggle (Ternary)
+B for Banshee angle toggle (binary)
 
-Up for increase Auton Index
-Down for decrease Auton Index
+L1 for Lift up
+L2 for lift down
 
-L1 for Lift down
-L2 for lift up
+Left Dt: port 3&4
+Right Dt: port 7&13
+lift: port 1&11
+claw angle: port 5
+banshee spin: port 6
+intake motor group: 18&20
+
+```cpp
+pros::Controller master(pros::E_CONTROLLER_MASTER);
+pros::MotorGroup left_mg({3, 4}, pros::MotorGearset::green);// left chassis mg
+pros::MotorGroup right_mg({-7, -13}, pros::MotorGearset::green);// right chassis mg
+pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green); //lift motor group, normal greens
+pros::Motor claw_angle(5, pros::MotorGearset::green); //claw angler half motor (green = motor)
+pros::Motor banshee(6, pros::MotorGearset::green); //banshee claw op motor (二分の一)
+pros::MotorGroup intake({18,-20}, pros::MotorGearset::green);
+```
 
 Split arcade with 75% throttle priority (i think)
 
