@@ -9,12 +9,15 @@ and other tasks talk to the UI through UI_Log() (a mutex-protected queue).
 #include "auton.hpp"
 #include "UI.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdarg>
 #include <cstring>
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <string>
 #include <vector>
 //sum config, contexpr to speed up compile-time evaluation
@@ -75,6 +78,15 @@ static std::atomic<int>      dbg_state{DBG_READY};
 static std::atomic<uint32_t> dbg_start_ms{0};
 static std::atomic<uint32_t> dbg_elapsed_ms{0};   // frozen value once finished/stopped
 static std::unique_ptr<pros::Task> dbg_task;
+
+// PID tuning screen (reached from the Sensors tab's Next button)
+enum TuneGain { LAT_KP, LAT_KD, ANG_KP, ANG_KD, TUNE_COUNT };
+static constexpr float TUNE_STEP = 1.0f;          // one arrow tap changes a gain by this much
+static lv_obj_t* tune_screen;
+static lv_obj_t* tune_val_lbl[TUNE_COUNT];        // the 4 value displays
+static lv_obj_t *tune_status, *tune_reinit_btn, *tune_back_btn;
+static float tune_val[TUNE_COUNT];                // what the screen shows (staged by the arrows)
+static float tune_applied[TUNE_COUNT];            // what the chassis PIDs are really using
 
 // Event log: any task pushes into log_pending, the UI tick moves it to the console
 static pros::Mutex log_mutex;
@@ -164,10 +176,10 @@ static void reset_tab_page(lv_obj_t* page) {
     lv_obj_set_style_bg_opa(page, LV_OPA_COVER, LV_PART_MAIN);
 }
 
-// A 3x2 wrap-grid of cards (136x112 each). Returns the container.
-static lv_obj_t* make_card_grid(lv_obj_t* parent) {
+// A 3x2 wrap-grid of cards (136x112 each by default). Returns the container.
+static lv_obj_t* make_card_grid(lv_obj_t* parent, int32_t height = LV_PCT(100)) {
     lv_obj_t* grid = lv_obj_create(parent);
-    lv_obj_set_size(grid, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_size(grid, LV_PCT(100), height);
     lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(grid, 0, 0);
     lv_obj_set_style_pad_all(grid, 2, 0);
@@ -179,9 +191,9 @@ static lv_obj_t* make_card_grid(lv_obj_t* parent) {
 
 // One stat card: small grey title on top, big value in the middle.
 // Returns the VALUE label so the update function can change it.
-static lv_obj_t* make_card(lv_obj_t* grid, const char* title) {
+static lv_obj_t* make_card(lv_obj_t* grid, const char* title, int32_t height = 112) {
     lv_obj_t* card = lv_obj_create(grid);
-    lv_obj_set_size(card, 136, 112);
+    lv_obj_set_size(card, 136, height);
     lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(card, &st_card, 0);
 
@@ -362,14 +374,26 @@ static void update_driver() {
 }
 
 //Sensors tab
+static void show_tune_screen();   // defined in section 5b
+
+static void on_sensors_next(lv_event_t*) {
+    show_tune_screen();
+}
+
 static void build_sensors_tab(lv_obj_t* page) {
-    lv_obj_t* grid = make_card_grid(page);
-    sen_imu   = make_card(grid, "IMU HEADING");
-    sen_vert  = make_card(grid, "VERT WHEEL (deg)");
-    sen_horiz = make_card(grid, "HORIZ WHEEL (deg)");
-    sen_x     = make_card(grid, "ODOM X (in)");
-    sen_y     = make_card(grid, "ODOM Y (in)");
-    sen_theta = make_card(grid, "ODOM THETA");
+    // 420 x 200 grid (cards 96 tall) so the bottom 40px bar is free for Next, like the Auton tab
+    lv_obj_t* grid = make_card_grid(page, 200);
+    sen_imu   = make_card(grid, "IMU HEADING", 96);
+    sen_vert  = make_card(grid, "VERT WHEEL (deg)", 96);
+    sen_horiz = make_card(grid, "HORIZ WHEEL (deg)", 96);
+    sen_x     = make_card(grid, "ODOM X (in)", 96);
+    sen_y     = make_card(grid, "ODOM Y (in)", 96);
+    sen_theta = make_card(grid, "ODOM THETA", 96);
+
+    lv_obj_t* next = make_button(page, "Next");
+    lv_obj_set_size(next, 70, 36);
+    lv_obj_align(next, LV_ALIGN_BOTTOM_RIGHT, -4, -2);
+    lv_obj_add_event_cb(next, on_sensors_next, LV_EVENT_CLICKED, nullptr);
 }
 
 static void update_sensors() {
@@ -674,6 +698,178 @@ static void update_debug() {
 }
 
 // ============================================================================
+// 5b. PID TUNING SCREEN  (kP / kD of the lateral + angular controllers)
+// ============================================================================
+// The arrows only change the numbers on screen (orange = not applied yet).
+// "Reinitialize" pushes them into the chassis. These are RAM-only: after a
+// power cycle the robot goes back to the values in globals.cpp, so copy the
+// final numbers there once you are happy with them.
+
+// "10", "2.5", "0.25" - trailing zeros trimmed
+static void fmt_gain(char* out, size_t n, float v) {
+    std::snprintf(out, n, "%.2f", v);
+    char* end = out + std::strlen(out);
+    while (end > out && end[-1] == '0') *--end = '\0';
+    if (end > out && end[-1] == '.') *--end = '\0';
+}
+
+// Swapping the PIDs while a motion is using them would be a data race.
+static bool tune_locked() {
+    bool comp_auton = pros::competition::is_connected() && !pros::competition::is_disabled()
+                      && pros::competition::is_autonomous();
+    return autonDebugRunning || comp_auton || chassis.isInMotion();
+}
+
+static void update_tune() {
+    char buf[16];
+    bool dirty = false;
+    for (int i = 0; i < TUNE_COUNT; i++) {
+        bool changed = std::fabs(tune_val[i] - tune_applied[i]) > 0.0001f;
+        dirty = dirty || changed;
+        fmt_gain(buf, sizeof buf, tune_val[i]);
+        set_card(tune_val_lbl[i], buf, changed ? COL_WARN : COL_TEXT);
+    }
+    bool locked = tune_locked();
+    if (locked)     set_card(tune_status, "Robot moving - locked", COL_BAD);
+    else if (dirty) set_card(tune_status, "Unapplied changes",     COL_WARN);
+    else            set_card(tune_status, "Applied",               COL_GOOD);
+    set_enabled(tune_reinit_btn, !locked);
+}
+
+static void on_tune_up(lv_event_t* e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    tune_val[i] += TUNE_STEP;
+    update_tune();
+}
+
+static void on_tune_down(lv_event_t* e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    tune_val[i] = std::max(0.0f, tune_val[i] - TUNE_STEP);   // a negative gain is never what you want
+    update_tune();
+}
+
+static void on_tune_reinit(lv_event_t*) {
+    if (tune_locked()) return;
+    // lemlib::PID keeps its gains in const members, so they can't be assigned.
+    // Rebuild both PIDs in place instead (this also clears their integral / last error).
+    // kI and the anti-windup range are kept from globals.cpp.
+    lemlib::PID& lat = chassis.lateralPID;
+    lat.~PID();
+    new (&lat) lemlib::PID(tune_val[LAT_KP], lateral_controller.kI, tune_val[LAT_KD], lateral_controller.windupRange, true);
+    lemlib::PID& ang = chassis.angularPID;
+    ang.~PID();
+    new (&ang) lemlib::PID(tune_val[ANG_KP], angular_controller.kI, tune_val[ANG_KD], angular_controller.windupRange, true);
+
+    for (int i = 0; i < TUNE_COUNT; i++) tune_applied[i] = tune_val[i];
+    char a[4][16];
+    for (int i = 0; i < TUNE_COUNT; i++) fmt_gain(a[i], sizeof a[i], tune_applied[i]);
+    UI_Log("PID reinit  Lat kP %s kD %s | Ang kP %s kD %s", a[LAT_KP], a[LAT_KD], a[ANG_KP], a[ANG_KD]);
+    update_tune();
+}
+
+static void on_tune_back(lv_event_t*) {
+    lv_screen_load(main_screen);          // main screen is still on the Sensors tab
+}
+
+// One row inside a controller card:  kP  [down]  value  [up]
+static void make_gain_row(lv_obj_t* card, const char* name, int32_t y, TuneGain id) {
+    lv_obj_t* row = lv_obj_create(card);
+    lv_obj_set_size(row, 208, 44);
+    lv_obj_align(row, LV_ALIGN_TOP_LEFT, 0, y);
+    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(row, 0, 0);
+    lv_obj_set_style_pad_all(row, 0, 0);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* nm = lv_label_create(row);
+    lv_label_set_text(nm, name);
+    lv_obj_set_style_text_color(nm, C(COL_MUTED), 0);
+    lv_obj_align(nm, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lv_obj_t* down = make_button(row, LV_SYMBOL_DOWN);
+    lv_obj_set_size(down, 52, 40);
+    lv_obj_align(down, LV_ALIGN_LEFT_MID, 32, 0);
+    lv_obj_add_event_cb(down, on_tune_down, LV_EVENT_CLICKED, (void*)(intptr_t)id);
+
+    lv_obj_t* val = lv_label_create(row);
+    lv_label_set_text(val, "---");
+    lv_label_set_long_mode(val, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(val, 64);
+    lv_obj_set_style_text_align(val, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(val, C(COL_TEXT), 0);
+    lv_obj_align(val, LV_ALIGN_LEFT_MID, 86, 0);
+    tune_val_lbl[id] = val;
+
+    lv_obj_t* up = make_button(row, LV_SYMBOL_UP);
+    lv_obj_set_size(up, 52, 40);
+    lv_obj_align(up, LV_ALIGN_LEFT_MID, 152, 0);
+    lv_obj_add_event_cb(up, on_tune_up, LV_EVENT_CLICKED, (void*)(intptr_t)id);
+}
+
+// A titled card holding the kP and kD rows of one controller
+static void make_tune_card(const char* title, int32_t x, TuneGain kp, TuneGain kd) {
+    lv_obj_t* card = lv_obj_create(tune_screen);
+    lv_obj_set_size(card, 224, 138);
+    lv_obj_align(card, LV_ALIGN_TOP_LEFT, x, 34);
+    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_style(card, &st_card, 0);
+
+    lv_obj_t* t = lv_label_create(card);
+    lv_label_set_text(t, title);
+    lv_obj_set_style_text_font(t, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(t, C(COL_MUTED), 0);
+    lv_obj_align(t, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    make_gain_row(card, "kP", 20, kp);
+    make_gain_row(card, "kD", 72, kd);
+}
+
+static void build_tune_screen() {
+    // start from whatever globals.cpp configured
+    tune_applied[LAT_KP] = lateral_controller.kP;   tune_applied[LAT_KD] = lateral_controller.kD;
+    tune_applied[ANG_KP] = angular_controller.kP;   tune_applied[ANG_KD] = angular_controller.kD;
+    for (int i = 0; i < TUNE_COUNT; i++) tune_val[i] = tune_applied[i];
+
+    tune_screen = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(tune_screen, C(COL_BG), 0);
+    lv_obj_set_style_bg_opa(tune_screen, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(tune_screen, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* title = lv_label_create(tune_screen);
+    lv_label_set_text(title, "PID TUNING");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(title, C(COL_MUTED), 0);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 12, 10);
+
+    tune_status = lv_label_create(tune_screen);
+    lv_label_set_text(tune_status, "Applied");
+    lv_obj_set_style_text_font(tune_status, &lv_font_montserrat_16, 0);
+    lv_obj_align(tune_status, LV_ALIGN_TOP_RIGHT, -12, 10);
+
+    make_tune_card("LATERAL (inches)",  12,  LAT_KP, LAT_KD);
+    make_tune_card("ANGULAR (degrees)", 244, ANG_KP, ANG_KD);
+
+    // bottom row: Reinitialize | Back
+    tune_reinit_btn = make_button(tune_screen, "Reinitialize");
+    lv_obj_set_size(tune_reinit_btn, 300, 50);
+    lv_obj_align(tune_reinit_btn, LV_ALIGN_BOTTOM_LEFT, 12, -10);
+    lv_obj_set_style_bg_color(tune_reinit_btn, C(0x238636), 0);
+    lv_obj_add_event_cb(tune_reinit_btn, on_tune_reinit, LV_EVENT_CLICKED, nullptr);
+
+    tune_back_btn = make_button(tune_screen, "Back");
+    lv_obj_set_size(tune_back_btn, 140, 50);
+    lv_obj_align(tune_back_btn, LV_ALIGN_BOTTOM_RIGHT, -12, -10);
+    lv_obj_add_event_cb(tune_back_btn, on_tune_back, LV_EVENT_CLICKED, nullptr);
+
+    update_tune();
+}
+
+static void show_tune_screen() {
+    update_tune();
+    lv_screen_load(tune_screen);
+}
+
+// ============================================================================
 // 6. PERIODIC UPDATE + UI_Init()
 // ============================================================================
 
@@ -686,6 +882,7 @@ static void ui_tick(lv_timer_t*) {
     drain_log();
 
     if (lv_screen_active() == debug_screen) { update_debug(); return; }
+    if (lv_screen_active() == tune_screen)  { update_tune();  return; }
 
     // only refresh the tab that's actually on screen
     switch (lv_tabview_get_tab_active(tabview)) {
@@ -738,6 +935,7 @@ void UI_Init() {
     build_motors_tab(tab_page[TAB_MOTORS]);
     build_events_tab(tab_page[TAB_EVENTS]);
     build_debug_screen();
+    build_tune_screen();
 
     // ---- start refreshing
     lv_timer_create(ui_tick, TICK_MS, nullptr);

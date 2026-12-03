@@ -6,16 +6,17 @@
 #include "pros/motors.hpp"
 
 int AutonIndex = -1;          // -1 = nothing selected on the touchscreen yet =
-int spin_state = 0;
-int intk_state = 0;
+bool spin_state = false;
+bool intk_state = false;
+bool mode = false;
 bool autonDebugRunning = false;
 //TO:DO determine IMU reversal, VTW is reversed, HTw is also reversed.
 pros::Controller master(pros::E_CONTROLLER_MASTER);
-pros::MotorGroup left_mg({3, 4}, pros::MotorGearset::green);// left chassis mg
-pros::MotorGroup right_mg({-7, -13}, pros::MotorGearset::green);// right chassis mg
+pros::MotorGroup left_mg({-3, -4}, pros::MotorGearset::green);// left chassis mg
+pros::MotorGroup right_mg({7, 13}, pros::MotorGearset::green);// right chassis mg
 pros::MotorGroup lift({-1, 11}, pros::MotorGearset::green); //lift motor group, normal greens
 pros::Motor claw_angle(5, pros::MotorGearset::green); //claw angler half motor (green = motor)
-pros::Motor banshee(6, pros::MotorGearset::green); //banshee claw op motor (二分の一)
+pros::Motor banshee(-19, pros::MotorGearset::green); //banshee claw op motor (二分の一)
 pros::MotorGroup intake({18,-20}, pros::MotorGearset::green);
 
 //pros::adi::Pneumatics claw('A', false); OLD
@@ -60,7 +61,7 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 // angular PID controller
 lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
                                               0, // integral gain (kI)
-                                              10, // derivative gain (kD)
+                                              19, // derivative gain (kD)
                                               3, // anti windup
                                               1, // small error range, in degrees
                                               100, // small error range timeout, in milliseconds

@@ -5,8 +5,9 @@
 #include "pros/motors.hpp"
 
 extern int AutonIndex;                 // selected auton slot, -1 = none selected
-extern int spin_state;
-extern int intk_state;
+extern bool spin_state;
+extern bool intk_state;
+extern bool mode;
 extern bool autonDebugRunning;         // true while the UI debug screen is running an auton (opcontrol pauses)
 extern bool banshee_pos_bool;          // defined in main.cpp, toggled by B
 
