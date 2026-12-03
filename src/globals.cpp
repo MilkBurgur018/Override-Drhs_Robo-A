@@ -5,7 +5,8 @@
 #include "pros/motor_group.hpp"
 #include "pros/motors.hpp"
 
-int AutonIndex = -1;          // -1 = nothing selected on the touchscreen yet =
+int AutonIndex = -1; 
+int banshee_pos_bool = 0;         // -1 = nothing selected on the touchscreen yet =
 bool spin_state = false;
 bool intk_state = false;
 bool mode = false;

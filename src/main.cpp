@@ -8,8 +8,6 @@
 #include "UI.hpp"
 #include "pros/motors.hpp"
 
-bool banshee_pos_bool = false;
-
 void on_center_button() {
 
 }
@@ -52,12 +50,12 @@ void opcontrol() {
 		//start if statement controls
 		//banshee angle toggle
 		if(master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)){
-			if(banshee_pos_bool){
+			if(banshee_pos_bool == 0){
 			claw_angle.move_absolute(-1000,100);//vel 200 pos ?
-			banshee_pos_bool = false;
+			banshee_pos_bool = 1;
 			} else {
 			claw_angle.move_absolute(0,100);//vel 200 pos ?
-			banshee_pos_bool = true;
+			banshee_pos_bool = 0;
 			}
 		}
 		//lift control

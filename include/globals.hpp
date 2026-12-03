@@ -9,7 +9,7 @@ extern bool spin_state;
 extern bool intk_state;
 extern bool mode;
 extern bool autonDebugRunning;         // true while the UI debug screen is running an auton (opcontrol pauses)
-extern bool banshee_pos_bool;          // defined in main.cpp, toggled by B
+extern int banshee_pos_bool;          // defined in main.cpp, toggled by B
 
 extern pros::Controller master;
 
