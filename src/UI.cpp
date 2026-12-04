@@ -21,7 +21,10 @@ and other tasks talk to the UI through UI_Log() (a mutex-protected queue).
 #include <string>
 #include <vector>
 //sum config, contexpr to speed up compile-time evaluation
-static constexpr uint32_t AUTON_TIME_MS   = 15000;  // length of the auton period (progress bar + timer)
+static constexpr uint32_t AUTON_TIME_DEFAULT_MS = 15000;  // debug-screen timer limit at boot (arrows change it)
+static constexpr uint32_t AUTON_TIME_MIN_MS     = 1000;
+static constexpr uint32_t AUTON_TIME_MAX_MS     = 60000;
+static constexpr uint32_t AUTON_TIME_STEP_MS    = 1000;   // one arrow tap (keep a multiple of 1000, the label shows whole seconds)
 static constexpr uint32_t TICK_MS         = 100;    // how often the screen refreshes
 static constexpr double   MOTOR_HOT_C     = 55.0;   // V5 motors start to throttle here
 static constexpr double   BATTERY_LOW_PCT = 25.0;
@@ -70,14 +73,18 @@ static lv_obj_t* motor_table;
 static lv_obj_t* event_console;
 
 // Debug screen
-enum DbgState { DBG_READY, DBG_RUNNING, DBG_DONE, DBG_STOPPED };
+enum DbgState { DBG_READY, DBG_RUNNING, DBG_STOPPING, DBG_DONE, DBG_STOPPED, DBG_TIMEUP };
 static lv_obj_t* debug_screen;
 static lv_obj_t *dbg_name, *dbg_timer, *dbg_bar, *dbg_status, *dbg_pose;
 static lv_obj_t *dbg_run_btn, *dbg_stop_btn, *dbg_back_btn;
+static lv_obj_t *dbg_limit_lbl, *dbg_limit_down, *dbg_limit_up, *dbg_auto_btn, *dbg_auto_lbl;
 static std::atomic<int>      dbg_state{DBG_READY};
 static std::atomic<uint32_t> dbg_start_ms{0};
 static std::atomic<uint32_t> dbg_elapsed_ms{0};   // frozen value once finished/stopped
-static std::unique_ptr<pros::Task> dbg_task;
+static std::atomic<uint32_t> dbg_limit_ms{AUTON_TIME_DEFAULT_MS};  // timer length (progress bar + optional auto-stop)
+static std::atomic<bool>     dbg_auto_stop{false};  // option: stop the run when the timer reaches the limit
+static std::atomic<bool>     dbg_stop_req{false};   // set by the Stop button, acted on by the supervisor task
+static std::unique_ptr<pros::Task> dbg_task;      // the task running the auton itself
 
 // PID tuning screen (reached from the Sensors tab's Next button)
 enum TuneGain { LAT_KP, LAT_KD, ANG_KP, ANG_KD, TUNE_COUNT };
@@ -561,35 +568,125 @@ static void debug_task_fn(void*) {
     int idx = AutonIndex;
     if (idx >= 0 && idx < AUTON_SLOTS && autons[idx].run) autons[idx].run();
 
-    dbg_elapsed_ms = pros::millis() - dbg_start_ms;
-    dbg_state = DBG_DONE;
-    autonDebugRunning = false;                       // hands the robot back to opcontrol
-    UI_Log("Debug run done in %.1fs", dbg_elapsed_ms / 1000.0);
+    // The auton returned by itself. Only one of "finish" and "stop" can win this race:
+    int expected = DBG_RUNNING;
+    if (dbg_state.compare_exchange_strong(expected, DBG_DONE)) {
+        dbg_elapsed_ms = pros::millis() - dbg_start_ms;
+        autonDebugRunning = false;                   // hands the robot back to opcontrol
+        UI_Log("Debug run done in %.1fs", dbg_elapsed_ms / 1000.0);
+        return;
+    }
+    // Lost the race: the supervisor is stopping us and is about to remove() this task.
+    // Park here (not returning) so the task handle stays valid until it does.
+    while (true) pros::delay(1000);
+}
+
+// Kills the running auton AND its LemLib motions, and leaves LemLib usable afterwards,
+// so tuning kP/kD never needs a program restart.
+//
+// Why not just task->remove()? Every synchronous LemLib motion (turnToHeading, moveToPoint,
+// ...) takes an internal mutex when it starts and gives it back when it ends. Deleting the
+// task in the middle of a motion means that mutex is never given back, so the NEXT motion
+// waits on it forever and the chassis stays "in motion" until the program is restarted.
+//
+// So instead: cancel the motions first (their loops exit and release the mutex themselves),
+// and only delete the task at an instant when LemLib reports nothing running. This runs in
+// the supervisor task, which has a HIGHER priority than the auton task, so between the
+// isInMotion() check and remove() the auton task cannot sneak in and start another motion.
+static void stop_auton_run(bool time_up) {
+    int expected = DBG_RUNNING;
+    if (!dbg_state.compare_exchange_strong(expected, DBG_STOPPING)) return;   // auton already finished
+    uint32_t elapsed = pros::millis() - dbg_start_ms;
+    dbg_elapsed_ms = elapsed;                        // the on-screen timer freezes here
+
+    bool clean = false;
+    for (int i = 0; i < 50 && !clean; i++) {         // each pass ~10 ms, give up after ~0.5 s
+        chassis.cancelAllMotions();                  // running motion loops notice, stop the drive, exit
+        clean = !chassis.isInMotion();               // false if the auton already started another motion
+    }
+    if (dbg_task) dbg_task->remove();                // no blocking call between the check above and this
+    if (!clean) {
+        chassis.cancelAllMotions();                  // best effort: at least clear LemLib's flags
+        UI_Log("Stop: auton was force-killed mid-motion. If the next run hangs, restart the program");
+    }
+
+    // stop everything an auton might be driving
+    left_mg.brake();
+    right_mg.brake();
+    lift.brake();
+    banshee.brake();
+    intake.brake();
+    claw_angle.brake();
+
+    if (time_up) UI_Log("Time limit reached - auton stopped at %.1fs", elapsed / 1000.0);
+    else         UI_Log("Debug run STOPPED at %.1fs", elapsed / 1000.0);
+    dbg_state = time_up ? DBG_TIMEUP : DBG_STOPPED;  // last: this is what re-enables Run / Back
+    autonDebugRunning = false;                       // opcontrol gets the robot back
+}
+
+// One per run. Watches the Stop button and the (optional) time limit, 10 ms resolution.
+static void supervisor_fn(void*) {
+    while (dbg_state == DBG_RUNNING) {
+        bool stop_pressed = dbg_stop_req;
+        bool time_up = dbg_auto_stop && (pros::millis() - dbg_start_ms >= dbg_limit_ms);
+        if (stop_pressed || time_up) {
+            stop_auton_run(!stop_pressed);           // the button wins if both happen at once
+            return;
+        }
+        pros::delay(10);
+    }
 }
 
 static void on_dbg_run(lv_event_t*) {
-    if (dbg_state == DBG_RUNNING || AutonIndex < 0) return;
+    int s = dbg_state;
+    if (s == DBG_RUNNING || s == DBG_STOPPING || AutonIndex < 0) return;
     UI_Log("Debug run: %s", autons[AutonIndex].name);
+    dbg_stop_req = false;
     dbg_start_ms = pros::millis();
     dbg_elapsed_ms = 0;
     dbg_state = DBG_RUNNING;
     autonDebugRunning = true;                        // opcontrol stops driving while this is true
     dbg_task = std::make_unique<pros::Task>(debug_task_fn, nullptr, "auton_debug");
+    // the supervisor must outrank the auton task (see stop_auton_run); it ends itself when the run ends
+    pros::Task supervisor(supervisor_fn, nullptr, TASK_PRIORITY_DEFAULT + 1, TASK_STACK_DEPTH_DEFAULT, "auton_stop");
 }
 
+// Stop only raises a flag; the supervisor task does the actual work (it blocks for a few ms,
+// which a touchscreen callback shouldn't).
 static void on_dbg_stop(lv_event_t*) {
     if (dbg_state != DBG_RUNNING) return;
-    // kill the task FIRST so it can't queue another motion after we cancel
-    if (dbg_task) dbg_task->remove();
-    chassis.cancelAllMotions();
-    left_mg.brake();
-    right_mg.brake();
-    lift.brake();
-    banshee.brake();
-    dbg_elapsed_ms = pros::millis() - dbg_start_ms;
-    dbg_state = DBG_STOPPED;
-    autonDebugRunning = false;
-    UI_Log("Debug run STOPPED at %.1fs", dbg_elapsed_ms / 1000.0);
+    dbg_stop_req = true;
+}
+
+// Timer limit: shows the value, greys the arrow that has hit its end stop.
+static void update_dbg_limit() {
+    uint32_t limit = dbg_limit_ms;
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "%u s", (unsigned)(limit / 1000));
+    set_text(dbg_limit_lbl, buf);
+    set_enabled(dbg_limit_down, limit > AUTON_TIME_MIN_MS);
+    set_enabled(dbg_limit_up,   limit < AUTON_TIME_MAX_MS);
+}
+
+static void on_dbg_limit_up(lv_event_t*) {
+    uint32_t v = dbg_limit_ms;
+    dbg_limit_ms = (v + AUTON_TIME_STEP_MS <= AUTON_TIME_MAX_MS) ? v + AUTON_TIME_STEP_MS : AUTON_TIME_MAX_MS;
+    update_dbg_limit();
+}
+
+static void on_dbg_limit_down(lv_event_t*) {
+    uint32_t v = dbg_limit_ms;
+    dbg_limit_ms = (v >= AUTON_TIME_MIN_MS + AUTON_TIME_STEP_MS) ? v - AUTON_TIME_STEP_MS : AUTON_TIME_MIN_MS;
+    update_dbg_limit();
+}
+
+// Auto-stop toggle (a checkable button: blue = ON)
+static void on_dbg_auto(lv_event_t* e) {
+    lv_obj_t* btn = (lv_obj_t*)lv_event_get_target(e);
+    bool on = lv_obj_has_state(btn, LV_STATE_CHECKED);
+    dbg_auto_stop = on;
+    lv_label_set_text(dbg_auto_lbl, on ? "Auto-stop: ON" : "Auto-stop: OFF");
+    UI_Log("Auto-stop at time limit: %s", on ? "ON" : "OFF");
 }
 
 static void on_dbg_back(lv_event_t*) {
@@ -632,12 +729,54 @@ static void build_debug_screen() {
     dbg_status = lv_label_create(debug_screen);
     lv_label_set_text(dbg_status, "Ready");
     lv_obj_set_style_text_color(dbg_status, C(COL_MUTED), 0);
-    lv_obj_align(dbg_status, LV_ALIGN_TOP_LEFT, 12, 108);
+    lv_obj_align(dbg_status, LV_ALIGN_TOP_LEFT, 12, 102);
 
     dbg_pose = lv_label_create(debug_screen);
     lv_label_set_text(dbg_pose, "X ---   Y ---   H ---");
     lv_obj_set_style_text_color(dbg_pose, C(COL_TEXT), 0);
-    lv_obj_align(dbg_pose, LV_ALIGN_TOP_LEFT, 12, 134);
+    lv_obj_align(dbg_pose, LV_ALIGN_TOP_RIGHT, -12, 102);
+
+    // time-limit row:  TIME LIMIT  [down] 15 s [up]            [Auto-stop: OFF]
+    lv_obj_t* row = lv_obj_create(debug_screen);
+    lv_obj_set_size(row, 456, 50);
+    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 124);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_style(row, &st_card, 0);
+    lv_obj_set_style_pad_all(row, 4, 0);
+
+    lv_obj_t* row_title = lv_label_create(row);
+    lv_label_set_text(row_title, "TIME LIMIT");
+    lv_obj_set_style_text_font(row_title, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(row_title, C(COL_MUTED), 0);
+    lv_obj_align(row_title, LV_ALIGN_LEFT_MID, 4, 0);
+
+    dbg_limit_down = make_button(row, LV_SYMBOL_DOWN);
+    lv_obj_set_size(dbg_limit_down, 46, 36);
+    lv_obj_align(dbg_limit_down, LV_ALIGN_LEFT_MID, 80, 0);
+    lv_obj_add_event_cb(dbg_limit_down, on_dbg_limit_down, LV_EVENT_CLICKED, nullptr);
+
+    dbg_limit_lbl = lv_label_create(row);
+    lv_label_set_text(dbg_limit_lbl, "-");
+    lv_label_set_long_mode(dbg_limit_lbl, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(dbg_limit_lbl, 56);
+    lv_obj_set_style_text_align(dbg_limit_lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(dbg_limit_lbl, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(dbg_limit_lbl, C(COL_TEXT), 0);
+    lv_obj_align(dbg_limit_lbl, LV_ALIGN_LEFT_MID, 128, 0);
+
+    dbg_limit_up = make_button(row, LV_SYMBOL_UP);
+    lv_obj_set_size(dbg_limit_up, 46, 36);
+    lv_obj_align(dbg_limit_up, LV_ALIGN_LEFT_MID, 186, 0);
+    lv_obj_add_event_cb(dbg_limit_up, on_dbg_limit_up, LV_EVENT_CLICKED, nullptr);
+
+    dbg_auto_btn = make_button(row, dbg_auto_stop ? "Auto-stop: ON" : "Auto-stop: OFF");
+    dbg_auto_lbl = lv_obj_get_child(dbg_auto_btn, 0);
+    lv_obj_set_size(dbg_auto_btn, 150, 36);
+    lv_obj_align(dbg_auto_btn, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_add_flag(dbg_auto_btn, LV_OBJ_FLAG_CHECKABLE);            // click toggles LV_STATE_CHECKED
+    if (dbg_auto_stop) lv_obj_add_state(dbg_auto_btn, LV_STATE_CHECKED);
+    lv_obj_add_event_cb(dbg_auto_btn, on_dbg_auto, LV_EVENT_VALUE_CHANGED, nullptr);
+    update_dbg_limit();
 
     // bottom row: Run | Stop | Back
     dbg_run_btn = make_button(debug_screen, "Run");
@@ -660,27 +799,30 @@ static void build_debug_screen() {
 
 static void show_debug_screen() {
     lv_label_set_text(dbg_name, autons[AutonIndex].name);
-    if (dbg_state != DBG_RUNNING) dbg_state = DBG_READY;
+    if (dbg_state != DBG_RUNNING && dbg_state != DBG_STOPPING) dbg_state = DBG_READY;
     lv_screen_load(debug_screen);
 }
 
 static void update_debug() {
     int state = dbg_state;
+    uint32_t limit = dbg_limit_ms;
     uint32_t elapsed = (state == DBG_RUNNING) ? pros::millis() - dbg_start_ms : dbg_elapsed_ms.load();
 
     char buf[48];
-    std::snprintf(buf, sizeof buf, "%.1f s / %.1f s", elapsed / 1000.0, AUTON_TIME_MS / 1000.0);
+    std::snprintf(buf, sizeof buf, "%.1f s / %.1f s", elapsed / 1000.0, limit / 1000.0);
     set_text(dbg_timer, buf);
-    uint32_t pct = elapsed >= AUTON_TIME_MS ? 1000 : elapsed * 1000 / AUTON_TIME_MS;
+    uint32_t pct = elapsed >= limit ? 1000 : elapsed * 1000 / limit;
     lv_bar_set_value(dbg_bar, pct, LV_ANIM_OFF);
-    // bar turns red if the auton runs longer than the real auton period
-    lv_obj_set_style_bg_color(dbg_bar, C(elapsed > AUTON_TIME_MS ? COL_BAD : COL_ACCENT), LV_PART_INDICATOR);
+    // bar turns red if the auton runs longer than the time limit
+    lv_obj_set_style_bg_color(dbg_bar, C(elapsed > limit ? COL_BAD : COL_ACCENT), LV_PART_INDICATOR);
 
     switch (state) {
-        case DBG_RUNNING: set_card(dbg_status, "Running...", COL_WARN);   break;
-        case DBG_DONE:    set_card(dbg_status, "Done",       COL_GOOD);   break;
-        case DBG_STOPPED: set_card(dbg_status, "Stopped",    COL_BAD);    break;
-        default:          set_card(dbg_status, "Ready",      COL_MUTED);  break;
+        case DBG_RUNNING:  set_card(dbg_status, "Running...",  COL_WARN);   break;
+        case DBG_STOPPING: set_card(dbg_status, "Stopping...", COL_WARN);   break;
+        case DBG_DONE:     set_card(dbg_status, "Done",        COL_GOOD);   break;
+        case DBG_STOPPED:  set_card(dbg_status, "Stopped",     COL_BAD);    break;
+        case DBG_TIMEUP:   set_card(dbg_status, "Time up - stopped", COL_WARN); break;
+        default:           set_card(dbg_status, "Ready",       COL_MUTED);  break;
     }
 
     lemlib::Pose pose = chassis.getPose();
@@ -691,10 +833,10 @@ static void update_debug() {
     std::snprintf(buf, sizeof buf, "X %s   Y %s   H %s", x, y, h);
     set_text(dbg_pose, buf);
 
-    bool running = (state == DBG_RUNNING);
-    set_enabled(dbg_run_btn, !running);
-    set_enabled(dbg_stop_btn, running);
-    set_enabled(dbg_back_btn, !running);
+    bool busy = (state == DBG_RUNNING || state == DBG_STOPPING);
+    set_enabled(dbg_run_btn, !busy);
+    set_enabled(dbg_stop_btn, state == DBG_RUNNING);
+    set_enabled(dbg_back_btn, !busy);
 }
 
 // ============================================================================

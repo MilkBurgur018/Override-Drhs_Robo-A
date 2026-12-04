@@ -48,9 +48,9 @@ lemlib::OdomSensors sensors(&VTW, // vertical tracking wheel 1
 );
 //PID config
 // lateral PID controller
-lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
+lemlib::ControllerSettings lateral_controller(13, // proportional gain (kP)
                                               0, // integral gain (kI)
-                                              3, // derivative gain (kD)
+                                              5, // derivative gain (kD)
                                               3, // anti windup
                                               1, // small error range, in inches
                                               100, // small error range timeout, in milliseconds
@@ -62,7 +62,7 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 // angular PID controller
 lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
                                               0, // integral gain (kI)
-                                              19, // derivative gain (kD)
+                                              10, // derivative gain (kD)
                                               3, // anti windup
                                               1, // small error range, in degrees
                                               100, // small error range timeout, in milliseconds
@@ -94,5 +94,9 @@ void bump(int power, int ms) {
     chassis.arcade(power, 0, true);
     pros::delay(ms);
     chassis.arcade(0, 0, true);
+}
+void qturn(int left, int right, int ms) {
+    chassis.tank(left, right, false);
     pros::delay(ms);
+    chassis.tank(0, 0, false);
 }

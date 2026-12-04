@@ -8,6 +8,9 @@
 void kP_kD_Calibration();
 void index_1();
 void index_2();
+void index_3();
+void index_4();
+void index_5();
 
 // ---------------------------------------------------------------------------
 // Auton registry

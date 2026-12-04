@@ -38,3 +38,4 @@ extern lemlib::ControllerSettings angular_controller;
 extern lemlib::Chassis chassis;
 
 void bump(int power, int ms);
+void qturn(int left, int right, int ms);
