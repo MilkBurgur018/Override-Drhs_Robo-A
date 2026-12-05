@@ -39,3 +39,4 @@ extern lemlib::Chassis chassis;
 
 void bump(int power, int ms);
 void qturn(int left, int right, int ms);
+void move_in(double inches, double speed_coefficient = 1.0); //non-odom

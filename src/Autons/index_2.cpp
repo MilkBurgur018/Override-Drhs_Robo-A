@@ -10,13 +10,14 @@ void index_2() {
     // set position to x:0, y:0, heading:0 ADJUST BASED ON ROBOT STARTING POSITION
     chassis.setPose(-62.5, 0, 270);
     bump(-12000, 700);//move foawrd quickly
-    chassis.turnToHeading(90,500);
+    chassis.turnToHeading(90,6000);
     chassis.waitUntilDone();
     bump(-12000, 800);
     pros::delay(200);
-    bump(12000, 700);
+    bump(12000, 500);
     pros::delay(200);
     bump(-12000, 800);
+    pros::delay(200);
     
     chassis.follow(N_get_goal_txt,15 ,6000, true, true);
     //goal preload

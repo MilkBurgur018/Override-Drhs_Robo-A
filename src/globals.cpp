@@ -4,6 +4,7 @@
 #include "pros/adi.hpp"
 #include "pros/motor_group.hpp"
 #include "pros/motors.hpp"
+#include <numbers>
 
 int AutonIndex = -1; 
 int banshee_pos_bool = 0;         // -1 = nothing selected on the touchscreen yet =
@@ -33,8 +34,8 @@ lemlib::Drivetrain drivetrain(&left_mg,                      // left motor group
 
 pros::Imu imu(10); //imu port
 //rotation sensors
-pros::Rotation para_rot(-19);  //parallel rotation sensor
-pros::Rotation the_hozzy_one(-20); //the horizontal rotation sensor (horizontal drift)
+pros::Rotation para_rot(9);  //parallel rotation sensor
+pros::Rotation the_hozzy_one(-8); //the horizontal rotation sensor (horizontal drift)
 //Tracking Wheels init
 //VTW is Center -1in to the back side of bot, HTW is 4.5" behind tracking center relative to the front of the robot (banshee is front)
 lemlib::TrackingWheel VTW(&para_rot, lemlib::Omniwheel::OLD_325, -1);
@@ -48,9 +49,9 @@ lemlib::OdomSensors sensors(&VTW, // vertical tracking wheel 1
 );
 //PID config
 // lateral PID controller
-lemlib::ControllerSettings lateral_controller(13, // proportional gain (kP)
+lemlib::ControllerSettings lateral_controller(15, // proportional gain (kP)
                                               0, // integral gain (kI)
-                                              5, // derivative gain (kD)
+                                              11, // derivative gain (kD)
                                               3, // anti windup
                                               1, // small error range, in inches
                                               100, // small error range timeout, in milliseconds
@@ -60,9 +61,9 @@ lemlib::ControllerSettings lateral_controller(13, // proportional gain (kP)
 );
 
 // angular PID controller
-lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
+lemlib::ControllerSettings angular_controller(4, // proportional gain (kP)
                                               0, // integral gain (kI)
-                                              10, // derivative gain (kD)
+                                              15, // derivative gain (kD)
                                               3, // anti windup
                                               1, // small error range, in degrees
                                               100, // small error range timeout, in milliseconds
@@ -99,4 +100,31 @@ void qturn(int left, int right, int ms) {
     chassis.tank(left, right, false);
     pros::delay(ms);
     chassis.tank(0, 0, false);
+}
+void move_in(double inches, double speed_coefficient){ //non-odom
+    const double in_deg = 3.25 * (std::numbers::pi) / 360 * (24.0/60.0); // wheel diameter * pi / 360 deg * (wheel rpm / motor rpm) converts in to motor deg. 
+    int dir = inches > 0 ? 1 : -1;
+    double dist = fabs(inches);
+
+    double target = imu.get_rotation();
+    left_mg.tare_position();
+    right_mg.tare_position();
+    
+    double fast = 127*std::clamp(speed_coefficient, 0.0, 1.0);
+    double slow = std::min(50.0, fast);
+
+    for (int t = 0; t < 4000; t += 10){
+        double pos = (left_mg.get_position_all()[0] + right_mg.get_position_all()[0]) / 2 * in_deg;
+        double travelled = pos * dir;
+        if (travelled >= dist * 6) break;
+
+        double s = (dist - travelled > 6) ? fast : slow;
+        double turn = 2 * (target - imu.get_rotation());
+
+        left_mg.move(dir * s + turn);
+        right_mg.move(dir * s - turn);
+        pros::delay(10);
+    }
+    left_mg.brake();
+    right_mg.brake();
 }

@@ -46,12 +46,12 @@ void opcontrol() {
 		// Arcade control scheme
 		int leftY = master.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
         int rightX = master.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);		
-		chassis.arcade(leftY, rightX, false, 0.75);    //75% priority on steering, right stick values flipped. 
+		chassis.arcade(leftY, rightX, false);    //75% priority on steering, right stick values flipped. 
 		//start if statement controls
 		//banshee angle toggle
 		if(master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)){
 			if(banshee_pos_bool == 0){
-			claw_angle.move_absolute(-1000,100);//vel 200 pos ?
+			claw_angle.move_absolute(-1100,100);//vel 200 pos ?
 			banshee_pos_bool = 1;
 			} else {
 			claw_angle.move_absolute(0,100);//vel 200 pos ?
