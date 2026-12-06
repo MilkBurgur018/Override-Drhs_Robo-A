@@ -6,7 +6,7 @@
 #include "pros/motors.hpp"
 #include <numbers>
 
-int AutonIndex = -1; 
+int AutonIndex; //defualt = 4 
 int banshee_pos_bool = 0;         // -1 = nothing selected on the touchscreen yet =
 bool spin_state = false;
 bool intk_state = false;

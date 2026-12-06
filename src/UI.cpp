@@ -3,8 +3,7 @@ LVGL rule of thumb: only touch LVGL objects from LVGL callbacks / timers.
 Everything that changes on screen is updated from ONE lv_timer (ui_tick),
 and other tasks talk to the UI through UI_Log() (a mutex-protected queue).
 */
-#include "main.h"
-#include "liblvgl/lvgl.h"
+#include "main.h" // IWYU pragma: keep
 #include "globals.hpp"
 #include "auton.hpp"
 #include "UI.hpp"
